@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Soil Erosion in Different Vegetation Places — Interactive 3D EVS Simulation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            forest: { 50: '#f0f7f4', 100: '#d8ece3', 500: '#2d6a4f', 600: '#1f513b', 700: '#163b2b', 900: '#0c2319' },
+            earth: { 50: '#faf7f2', 100: '#efe7da', 300: '#cbb396', 500: '#8b5e3c', 700: '#5c3d25', 900: '#3a2414' }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="flex flex-col h-screen bg-[#f3f1ea] text-slate-800">
+
+  <!-- Top Header Bar -->
+  <header class="bg-forest-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-md z-20 shrink-0 border-b border-forest-700">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 rounded-lg bg-forest-500 flex items-center justify-center shrink-0 shadow-inner">
+        <i data-lucide="trees" class="w-5 h-5 text-emerald-100"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">
+          SOIL EROSION IN DIFFERENT VEGETATION PLACES
+        </h1>
+        <p class="text-[11px] text-emerald-200/90 leading-tight truncate">
+          Interactive 3D Environmental Studies (EVS) Working Simulation
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <button id="btn-compare" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition shadow-sm">
+        <i data-lucide="columns-4" class="w-3.5 h-3.5"></i>
+        <span>Comparison Mode</span>
+      </button>
+      <button id="btn-xray" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-forest-700 hover:bg-forest-600 border border-forest-500/60 text-emerald-100 flex items-center gap-1.5 transition">
+        <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+        <span>X-Ray Roots</span>
+      </button>
+      <button id="btn-guide-quick" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-earth-700 hover:bg-earth-500 text-amber-50 flex items-center gap-1.5 transition">
+        <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+        <span>EVS Notes</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- Left/Main 3D Viewport Area -->
+    <main class="relative flex-1 min-h-[380px] lg:min-h-0 flex flex-col bg-gradient-to-b from-sky-200 to-emerald-50 overflow-hidden">
+      <!-- 3D WebGL Canvas Mount -->
+      <div id="canvas-container" class="relative flex-1 w-full h-full"></div>
+
+      <!-- Top-Left Camera Preset Bar -->
+      <div class="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5 bg-white/90 backdrop-blur-md p-1.5 rounded-xl shadow-md border border-stone-200/80">
+        <button data-cam="overview" class="cam-btn active px-2.5 py-1 rounded-lg text-xs font-semibold border border-stone-200 text-stone-700 hover:bg-stone-100 transition">3D Overview</button>
+        <button data-cam="front" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-stone-200 text-stone-700 hover:bg-stone-100 transition">Front Cutaway</button>
+        <button data-cam="top" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-stone-200 text-stone-700 hover:bg-stone-100 transition">Top View</button>
+        <button data-cam="side" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-stone-200 text-stone-700 hover:bg-stone-100 transition">Side Slope</button>
+      </div>
+
+      <!-- Top-Right Live Status Pill -->
+      <div class="absolute top-3 right-3 z-10 flex items-center gap-2 bg-forest-900/90 backdrop-blur-md text-white px-3 py-1.5 rounded-xl shadow-md text-xs border border-forest-700">
+        <span id="rain-status-dot" class="w-2.5 h-2.5 rounded-full bg-stone-400"></span>
+        <span id="rain-status-text" class="font-semibold">Dry Conditions</span>
+        <span class="text-emerald-300/60">|</span>
+        <span id="sim-timer" class="font-mono text-emerald-200">00:00</span>
+      </div>
+
+      <!-- Comparison Overlay Strip (Visible in Comparison Mode) -->
+      <div id="comparison-hud" class="hidden absolute top-14 left-3 right-3 z-10 pointer-events-none">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 max-w-4xl mx-auto">
+          <div class="bg-white/92 backdrop-blur-md rounded-xl p-2 shadow-md border-l-4 border-emerald-700">
+            <div class="text-[11px] font-bold text-emerald-900">1. Dense Forest</div>
+            <div class="flex justify-between items-baseline mt-0.5">
+              <span class="text-[10px] text-stone-500">Soil Loss</span>
+              <span id="hud-loss-0" class="text-xs font-extrabold text-emerald-700">0.0 g</span>
+            </div>
+            <div class="w-full bg-stone-200 h-1.5 rounded-full mt-1 overflow-hidden">
+              <div id="hud-bar-0" class="bg-emerald-600 h-full rounded-full transition-all" style="width: 4%"></div>
+            </div>
+          </div>
+          <div class="bg-white/92 backdrop-blur-md rounded-xl p-2 shadow-md border-l-4 border-lime-600">
+            <div class="text-[11px] font-bold text-lime-900">2. Grassland</div>
+            <div class="flex justify-between items-baseline mt-0.5">
+              <span class="text-[10px] text-stone-500">Soil Loss</span>
+              <span id="hud-loss-1" class="text-xs font-extrabold text-lime-700">0.0 g</span>
+            </div>
+            <div class="w-full bg-stone-200 h-1.5 rounded-full mt-1 overflow-hidden">
+              <div id="hud-bar-1" class="bg-lime-600 h-full rounded-full transition-all" style="width: 15%"></div>
+            </div>
+          </div>
+          <div class="bg-white/92 backdrop-blur-md rounded-xl p-2 shadow-md border-l-4 border-amber-600">
+            <div class="text-[11px] font-bold text-amber-900">3. Agricultural</div>
+            <div class="flex justify-between items-baseline mt-0.5">
+              <span class="text-[10px] text-stone-500">Soil Loss</span>
+              <span id="hud-loss-2" class="text-xs font-extrabold text-amber-700">0.0 g</span>
+            </div>
+            <div class="w-full bg-stone-200 h-1.5 rounded-full mt-1 overflow-hidden">
+              <div id="hud-bar-2" class="bg-amber-600 h-full rounded-full transition-all" style="width: 48%"></div>
+            </div>
+          </div>
+          <div class="bg-white/92 backdrop-blur-md rounded-xl p-2 shadow-md border-l-4 border-red-700">
+            <div class="text-[11px] font-bold text-red-900">4. Barren Land</div>
+            <div class="flex justify-between items-baseline mt-0.5">
+              <span class="text-[10px] text-stone-500">Soil Loss</span>
+              <span id="hud-loss-3" class="text-xs font-extrabold text-red-700">0.0 g</span>
+            </div>
+            <div class="w-full bg-stone-200 h-1.5 rounded-full mt-1 overflow-hidden">
+              <div id="hud-bar-3" class="bg-red-700 h-full rounded-full transition-all" style="width: 92%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Floating Simulation Control Deck -->
+      <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-white/95 backdrop-blur-md px-3.5 py-2.5 rounded-2xl shadow-lg border border-stone-200/90">
+        <!-- Rain Controls -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btn-start-rain" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-forest-600 hover:bg-forest-500 text-white flex items-center gap-1.5 transition shadow-sm">
+            <i data-lucide="cloud-rain" class="w-4 h-4"></i>
+            <span>Start Rain</span>
+          </button>
+          <button id="btn-stop-rain" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white flex items-center gap-1.5 transition shadow-sm disabled:opacity-45" disabled>
+            <i data-lucide="pause" class="w-4 h-4"></i>
+            <span>Stop Rain</span>
+          </button>
+          <button id="btn-reset" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-stone-200 hover:bg-stone-300 text-stone-800 flex items-center gap-1.5 transition">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span>Reset</span>
+          </button>
+        </div>
+
+        <!-- Rainfall Intensity Slider -->
+        <div class="flex items-center gap-2.5 flex-1 max-w-xs">
+          <label for="rain-slider" class="text-xs font-semibold text-stone-700 whitespace-nowrap flex items-center gap-1">
+            <i data-lucide="droplets" class="w-3.5 h-3.5 text-sky-600"></i>
+            Intensity:
+          </label>
+          <input id="rain-slider" type="range" min="15" max="120" value="65" step="5" class="w-full h-2 bg-stone-200 rounded-lg cursor-pointer" />
+          <span id="rain-intensity-val" class="text-xs font-extrabold text-forest-700 w-16 text-right shrink-0">65 mm/h</span>
+        </div>
+
+        <!-- Hint -->
+        <div class="hidden xl:flex items-center gap-1.5 text-[11px] text-stone-500 shrink-0">
+          <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5 text-forest-600"></i>
+          <span>Drag to rotate · Scroll to zoom · Click any zone</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right-Hand Dashboard & Educational Sidebar -->
+    <aside class="w-full lg:w-[400px] xl:w-[430px] bg-white border-t lg:border-t-0 lg:border-l border-stone-200 flex flex-col shrink-0 max-h-[48vh] lg:max-h-full z-10 shadow-xl">
+      <!-- Sidebar Tabs -->
+      <nav class="flex border-b border-stone-200 shrink-0 bg-stone-50">
+        <button data-tab="monitor" class="tab-btn active flex-1 py-2.5 px-2 text-xs font-bold border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+          <span>Dashboard</span>
+        </button>
+        <button data-tab="charts" class="tab-btn flex-1 py-2.5 px-2 text-xs font-bold border-b-2 border-transparent text-stone-600 hover:text-forest-700 flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+          <span>Charts</span>
+        </button>
+        <button data-tab="guide" class="tab-btn flex-1 py-2.5 px-2 text-xs font-bold border-b-2 border-transparent text-stone-600 hover:text-forest-700 flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
+          <span>EVS Theory</span>
+        </button>
+      </nav>
+
+      <!-- Scrollable Tab Content -->
+      <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-4">
+
+        <!-- TAB 1: LIVE MONITOR & ZONE INSPECTOR -->
+        <section id="tab-monitor" class="space-y-4">
+          <!-- Disclaimer Badge -->
+          <div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] text-amber-900 flex items-start gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+            <span><strong>Educational Estimates:</strong> All erosion rates, runoff values, and soil loss metrics are simulated illustrative estimates for academic demonstration, not real laboratory measurements.</span>
+          </div>
+
+          <!-- Zone Selector Pills -->
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-2">Select Vegetation Zone (or click in 3D)</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-zone="0" class="zone-pill active px-2.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 text-left flex items-center gap-1.5 transition">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 shrink-0"></span>
+                <span class="truncate">1. Dense Forest</span>
+              </button>
+              <button data-zone="1" class="zone-pill px-2.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 text-left flex items-center gap-1.5 transition">
+                <span class="w-2.5 h-2.5 rounded-full bg-lime-500 shrink-0"></span>
+                <span class="truncate">2. Grassland</span>
+              </button>
+              <button data-zone="2" class="zone-pill px-2.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 text-left flex items-center gap-1.5 transition">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0"></span>
+                <span class="truncate">3. Agricultural</span>
+              </button>
+              <button data-zone="3" class="zone-pill px-2.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 text-left flex items-center gap-1.5 transition">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-600 shrink-0"></span>
+                <span class="truncate">4. Barren Land</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Selected Zone Hero Card -->
+          <div id="zone-card" class="rounded-2xl border border-stone-200 bg-earth-50/70 p-3.5 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 id="zone-title" class="text-base font-extrabold text-forest-900">1. Dense Forest</h2>
+                <p id="zone-subtitle" class="text-xs text-stone-600">Multi-layered canopy & deep interlocking woody roots</p>
+              </div>
+              <span id="zone-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 shrink-0">Minimal Erosion</span>
+            </div>
+
+            <!-- 4 KPI Cards -->
+            <div class="grid grid-cols-2 gap-2">
+              <div class="bg-white rounded-xl p-2.5 border border-stone-200/80 shadow-sm">
+                <div class="text-[10px] font-semibold uppercase text-stone-500">Vegetation Cover</div>
+                <div id="kpi-veg" class="text-lg font-extrabold text-forest-700 mt-0.5">95%</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-stone-200/80 shadow-sm">
+                <div class="text-[10px] font-semibold uppercase text-stone-500">Soil Protection</div>
+                <div id="kpi-prot" class="text-lg font-extrabold text-emerald-700 mt-0.5">94%</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-stone-200/80 shadow-sm">
+                <div class="text-[10px] font-semibold uppercase text-stone-500">Erosion Level</div>
+                <div id="kpi-erosion" class="text-sm font-extrabold text-stone-800 mt-1">Very Low (6%)</div>
+              </div>
+              <div class="bg-white rounded-xl p-2.5 border border-stone-200/80 shadow-sm">
+                <div class="text-[10px] font-semibold uppercase text-stone-500">Simulated Soil Loss</div>
+                <div id="kpi-loss" class="text-lg font-extrabold text-earth-700 mt-0.5">0.0 g</div>
+              </div>
+            </div>
+
+            <!-- Live Runoff & Root Breakdown -->
+            <div class="space-y-2 text-xs text-stone-700 pt-1">
+              <div class="flex justify-between">
+                <span class="text-stone-500 font-medium">Root Architecture:</span>
+                <span id="zone-roots" class="font-semibold text-right text-stone-800">Deep tap & lateral roots (2–4 m)</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-stone-500 font-medium">Runoff Turbidity:</span>
+                <span id="zone-turbidity" class="font-semibold text-right text-sky-700">Crystal clear water</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-stone-500 font-medium">Dominant Process:</span>
+                <span id="zone-process" class="font-semibold text-right text-stone-800">High infiltration & canopy interception</span>
+              </div>
+            </div>
+
+            <p id="zone-desc" class="text-xs leading-relaxed text-stone-700 bg-white p-2.5 rounded-xl border border-stone-200/70">
+              Dense tree canopies intercept falling raindrops, reducing kinetic splash energy before water reaches the ground. Leaf litter slows surface flow while deep woody roots anchor soil aggregates firmly in place.
+            </p>
+          </div>
+
+          <!-- Quick Real-Time All-Zones Summary Bars -->
+          <div class="bg-white rounded-2xl border border-stone-200 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-stone-600">Live Runoff Sediment Meter</h3>
+              <span id="live-rain-readout" class="text-[11px] font-semibold text-sky-700">Rain: Off</span>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div>
+                <div class="flex justify-between mb-0.5"><span class="font-medium text-emerald-900">Dense Forest</span><span id="meter-val-0" class="font-bold text-emerald-700">0.0 g</span></div>
+                <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden"><div id="meter-bar-0" class="h-full bg-emerald-600 rounded-full transition-all" style="width: 0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-0.5"><span class="font-medium text-lime-900">Grassland</span><span id="meter-val-1" class="font-bold text-lime-700">0.0 g</span></div>
+                <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden"><div id="meter-bar-1" class="h-full bg-lime-500 rounded-full transition-all" style="width: 0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-0.5"><span class="font-medium text-amber-900">Agricultural Land</span><span id="meter-val-2" class="font-bold text-amber-700">0.0 g</span></div>
+                <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden"><div id="meter-bar-2" class="h-full bg-amber-500 rounded-full transition-all" style="width: 0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-0.5"><span class="font-medium text-red-900">Barren Land</span><span id="meter-val-3" class="font-bold text-red-700">0.0 g</span></div>
+                <div class="w-full h-2 bg-stone-100 rounded-full overflow-hidden"><div id="meter-bar-3" class="h-full bg-red-600 rounded-full transition-all" style="width: 0%"></div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: COMPARISON CHARTS -->
+        <section id="tab-charts" class="hidden space-y-4">
+          <div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-[11px] text-amber-900">
+            <strong>Note:</strong> Charts display educational simulation estimates scaled by rainfall intensity and elapsed rain time.
+          </div>
+
+          <div class="bg-white rounded-2xl border border-stone-200 p-3.5">
+            <h3 class="text-xs font-bold text-forest-900 mb-1">Soil Protection vs. Erosion Risk (%)</h3>
+            <p class="text-[11px] text-stone-500 mb-2">Illustrative comparison across the four vegetation zones</p>
+            <div class="relative h-52">
+              <canvas id="chart-protection"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-stone-200 p-3.5">
+            <h3 class="text-xs font-bold text-forest-900 mb-1">Cumulative Simulated Soil Loss (g)</h3>
+            <p class="text-[11px] text-stone-500 mb-2">Updates live while rainfall simulation is active</p>
+            <div class="relative h-52">
+              <canvas id="chart-loss"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-earth-50 rounded-2xl border border-earth-300/60 p-3 text-xs space-y-1.5">
+            <div class="font-bold text-earth-900">Key Quantitative Takeaway</div>
+            <p class="text-stone-700 leading-relaxed">
+              Removing vegetation increases simulated surface soil loss by <strong>~15×</strong> between Dense Forest (94% protection) and Barren Land (8% protection) under identical rainfall intensity.
+            </p>
+          </div>
+        </section>
+
+        <!-- TAB 3: EVS THEORY (INTRO, CAUSES, EFFECTS, PREVENTION, CONCLUSION) -->
+        <section id="tab-guide" class="hidden space-y-3.5 text-xs leading-relaxed text-stone-700">
+          <div class="bg-forest-50 border border-forest-100 rounded-2xl p-3.5">
+            <h3 class="text-sm font-extrabold text-forest-900 mb-1">Project Introduction</h3>
+            <p>
+              Soil erosion is the detachment, transport, and deposition of fertile topsoil by water, wind, or human activity. Because topsoil takes hundreds of years to form naturally, its rapid loss threatens agriculture, freshwater quality, and biodiversity. This interactive 3D EVS model demonstrates how four contrasting land-cover types—<strong>Dense Forest</strong>, <strong>Grassland</strong>, <strong>Agricultural Land</strong>, and <strong>Barren Land</strong>—respond to identical rainfall on a sloped terrain.
+            </p>
+          </div>
+
+          <div class="bg-white border border-stone-200 rounded-2xl p-3.5 space-y-1.5">
+            <h3 class="text-sm font-extrabold text-earth-900">Major Causes of Soil Erosion</h3>
+            <ul class="list-disc pl-4 space-y-1">
+              <li><strong>Deforestation:</strong> Clearing trees removes canopy interception and deep root binding, exposing loose topsoil directly to raindrop impact.</li>
+              <li><strong>Unsustainable Farming:</strong> Up-and-down slope plowing, over-tillage, and leaving fields bare between harvests accelerate rill erosion along furrows.</li>
+              <li><strong>Overgrazing & Urbanization:</strong> Stripping grass cover compacts soil, lowers infiltration, and increases surface runoff velocity.</li>
+              <li><strong>Intense Rainfall & Steep Slopes:</strong> High-intensity storms generate rapid sheet, rill, and gully erosion on unprotected inclines.</li>
+            </ul>
+          </div>
+
+          <div class="bg-white border border-stone-200 rounded-2xl p-3.5 space-y-1.5">
+            <h3 class="text-sm font-extrabold text-red-900">Environmental & Economic Effects</h3>
+            <ul class="list-disc pl-4 space-y-1">
+              <li><strong>Loss of Soil Fertility:</strong> Nutrient-rich organic humus washes away, lowering crop yields and increasing fertilizer dependence.</li>
+              <li><strong>Water Pollution & Siltation:</strong> Eroded sediment clouds rivers, clogs reservoirs/dams, and degrades aquatic habitats.</li>
+              <li><strong>Flooding & Landslides:</strong> Degraded soil absorbs less rainwater, increasing flash floods and slope instability.</li>
+              <li><strong>Desertification:</strong> Persistent gully erosion transforms productive land into arid, unproductive wasteland.</li>
+            </ul>
+          </div>
+
+          <div class="bg-white border border-stone-200 rounded-2xl p-3.5 space-y-1.5">
+            <h3 class="text-sm font-extrabold text-emerald-900">Prevention & Conservation Measures</h3>
+            <ul class="list-disc pl-4 space-y-1">
+              <li><strong>Afforestation & Reforestation:</strong> Planting native trees restores multi-layered canopies and deep stabilizing root networks.</li>
+              <li><strong>Contour Plowing & Terrace Farming:</strong> Plowing across slopes (rather than down them) slows water velocity and traps sediment.</li>
+              <li><strong>Cover Crops & Mulching:</strong> Keeping agricultural soil covered with legumes, grass strips, or organic mulch shields it from raindrop splash.</li>
+              <li><strong>Check Dams & Riparian Buffers:</strong> Vegetated strips along streams and small stone barriers halt gully expansion.</li>
+            </ul>
+          </div>
+
+          <div class="bg-forest-900 text-emerald-50 rounded-2xl p-3.5">
+            <h3 class="text-sm font-extrabold text-white mb-1">Conclusion</h3>
+            <p class="text-emerald-100">
+              Vegetation is nature's most effective defense against soil erosion. As demonstrated live in the 3D simulation, dense forest and continuous grassland dramatically reduce runoff turbidity and topsoil loss, whereas deforested barren land suffers rapid gully erosion. Protecting forests and adopting soil-conserving farming practices are essential for sustainable land management.
+            </p>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+  </div>
+
+  <script src="./main.js"></script>
+</body>
+</html>

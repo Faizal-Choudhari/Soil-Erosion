@@ -1,0 +1,13 @@
+{
+  "name": "soil-erosion-3d-evs",
+  "version": "1.0.0",
+  "description": "Interactive 3D EVS Project: Soil Erosion in Different Vegetation Places (Three.js + WebGL)",
+  "scripts": {
+    "dev": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^5.4.10"
+  }
+}
